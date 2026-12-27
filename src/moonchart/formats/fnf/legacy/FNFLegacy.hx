@@ -95,13 +95,6 @@ class FNFLegacyMetaBasic<T:FNFLegacyFormat, M> extends BasicJsonFormat<{song:T},
 	public var offsetMustHits:Bool = true;
 
 	/**
-	 * If to keep cam focus events data when converting from another format.
-	 * Useful for keeping additional cam focus data a legacy FNF format may not support by default.
-	 * Such as easing data, duration, positioning, etc
-	 */
-	public var keepCamFocusEvents:Bool = false;
-
-	/**
 	 * Resolver for FNF note type IDs.
 	 */
 	public var noteTypeResolver(default, null):FNFNoteTypeResolver;
@@ -141,7 +134,7 @@ class FNFLegacyMetaBasic<T:FNFLegacyFormat, M> extends BasicJsonFormat<{song:T},
 		final offset:Float = meta.offset;
 
 		// Take out must hit events
-		chart.data.events = filterEvents(chart.data.events);
+		chart.data.events = FNFGlobal.filterEvents(chart.data.events);
 
 		var lastBpm = initBpm;
 		var lastMustHit:Bool = FNFLegacy.FNF_LEGACY_DEFAULT_MUSTHIT;
@@ -218,7 +211,7 @@ class FNFLegacyMetaBasic<T:FNFLegacyFormat, M> extends BasicJsonFormat<{song:T},
 				section.sectionNotes.push(fnfNote);
 			}
 
-			resolveBasicMeasure(measure, section, notes);
+			notes.push(section);
 		}
 
 		this.data = cast {
@@ -237,15 +230,8 @@ class FNFLegacyMetaBasic<T:FNFLegacyFormat, M> extends BasicJsonFormat<{song:T},
 		return this;
 	}
 
-	public function resolveBasicMeasure(measure:BasicMeasure, section:FNFLegacySection, list:Array<FNFLegacySection>):Void
-	{
-		list.push(section);
-	}
-
 	public function filterEvents(events:Array<BasicEvent>):Array<BasicEvent>
 	{
-		if (keepCamFocusEvents)
-			return events;
 		return FNFGlobal.filterEvents(events);
 	}
 
@@ -369,9 +355,7 @@ class FNFLegacyMetaBasic<T:FNFLegacyFormat, M> extends BasicJsonFormat<{song:T},
 				PLAYER_1 => data.song.player1,
 				PLAYER_2 => data.song.player2,
 				NEEDS_VOICES => data.song.needsVoices,
-				LANES_LENGTH => 8,
-				STRUMLINE_LANES => 2,
-				STRUMLINE_KEYS => 4,
+				LANES_LENGTH => 8
 			]
 		}
 	}
@@ -424,11 +408,11 @@ typedef FNFLegacyFormat =
 typedef FNFLegacySection =
 {
 	mustHitSection:Bool,
-	?lengthInSteps:Int,
+	lengthInSteps:Int,
 	sectionNotes:Array<FNFLegacyNote>,
-	?altAnim:Bool,
-	?changeBPM:Bool,
-	?bpm:Float
+	altAnim:Bool,
+	changeBPM:Bool,
+	bpm:Float
 }
 
 /*enum abstract FNFLegacyEvent(String) from String to String

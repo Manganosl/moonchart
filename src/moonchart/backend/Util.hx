@@ -42,17 +42,6 @@ class Util
 		#end
 	}
 
-	public static dynamic function fileExists(path:String):Bool
-	{
-		#if sys
-		return FileSystem.exists(path);
-		#elseif openfl
-		return Assets.exists(path);
-		#else
-		return false;
-		#end
-	}
-
 	/**
 	 * Returns if a given path is a folder or not
 	 */
@@ -445,13 +434,5 @@ abstract OneOfArray<T>(Dynamic) from T from Array<T> to T to Array<T>
 	public inline function resolve():Array<T>
 	{
 		return ((this is Array) ? this : [this]);
-	}
-
-	public static inline function nullResolve<T>(input:Null<OneOfArray<T>>, fallback:T):T
-	{
-		if (input == null)
-			return fallback;
-
-		return input.resolve()[0] ?? fallback;
 	}
 }

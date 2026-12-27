@@ -4,16 +4,9 @@ import moonchart.backend.FormatData;
 import moonchart.backend.Timing;
 import moonchart.backend.Util;
 import moonchart.formats.BasicFormat;
-import moonchart.formats.fnf.FNFGlobal.BasicFNFCamFocusData;
-import moonchart.formats.fnf.FNFGlobal.BasicFNFEvent;
 import moonchart.formats.fnf.FNFGlobal.BasicFNFNoteType;
-import moonchart.formats.fnf.FNFGlobal.BasicFNFPlayAnimEvent;
-import moonchart.formats.fnf.FNFGlobal.BasicFNFPositionCameraEvent;
-import moonchart.formats.fnf.FNFGlobal.BasicFNFSetCameraBopEvent;
-import moonchart.formats.fnf.FNFGlobal.BasicFNFZoomCameraEvent;
 import moonchart.formats.fnf.FNFGlobal.FNFNoteTypeResolver;
 import moonchart.formats.fnf.legacy.FNFLegacy.FNFLegacyMetaValues;
-import moonchart.parsers._internal.ZipFile;
 
 using StringTools;
 
@@ -42,9 +35,6 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 	public static inline var VSLICE_PREVIEW_END:Int = 15000;
 	public static inline var VSLICE_DEFAULT_NOTE_SKIN:String = "funkin";
 	public static inline var VSLICE_FOCUS_EVENT:String = "FocusCamera";
-	public static inline var VSLICE_PLAY_ANIMATION_EVENT:String = "PlayAnimation";
-	public static inline var VSLICE_CAMERA_ZOOM_EVENT:String = "ZoomCamera";
-	public static inline var VSLICE_SET_CAMERA_BOP_EVENT:String = "SetCameraBop";
 
 	public static inline var VSLICE_CHART_VERSION:String = "2.0.0";
 	public static inline var VSLICE_META_VERSION:String = "2.2.4";
@@ -58,7 +48,6 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 			name: "FNF (V-Slice)",
 			description: "The new and handsome FNF format.",
 			extension: "json",
-			packedExtension: "fnfc",
 			formatFile: formatFile,
 			hasMetaFile: TRUE,
 			metaFileExtension: "json",
@@ -145,22 +134,13 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 					stepCrochet = Timing.stepCrochet(timeChanges[timeChangeIndex++].bpm, 4);
 				}
 
-				var kind = noteTypeResolver.fromBasic(note.type);
-				var length = length > 0 ? length - (stepCrochet * 0.5) : 0;
-
-				var vsliceNote:FNFVSliceNote = {
-					t: time,
-					d: (note.lane + 4 + lanesLength) % 8
-				}
-
-				if (length > 0)
-					vsliceNote.l = length;
-
-				if (kind != "normal")
-					vsliceNote.k = kind;
-
 				// Offset sustain length, vslice starts a step crochet later
-				Util.setArray(chartNotes, i, vsliceNote);
+				Util.setArray(chartNotes, i, {
+					t: time,
+					d: (note.lane + 4 + lanesLength) % 8,
+					l: length > 0 ? length - (stepCrochet * 0.5) : 0,
+					k: noteTypeResolver.fromBasic(note.type)
+				});
 			}
 
 			var speed:Float = meta.scrollSpeeds.get(chartDiff) ?? 1.0;
@@ -175,15 +155,19 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 		for (i in 0...chartEvents.length)
 		{
 			var event = Util.getArray(chartEvents, i);
-			var isBasicFocus:Bool = ((event.name != VSLICE_FOCUS_EVENT) && FNFGlobal.isCamFocus(event));
+			var isFocus:Bool = ((event.name != VSLICE_FOCUS_EVENT) && FNFGlobal.isCamFocus(event));
 
-			if (!isBasicFocus)
+			if (!isFocus)
 			{
-				Util.setArray(events, i, resolveVSliceEvent(event));
+				Util.setArray(events, i, {
+					t: event.time,
+					e: event.name,
+					v: event.data
+				});
 			}
 			else
 			{
-				var camFocusData:BasicFNFCamFocusData = {
+				var camFocusData:Dynamic = {
 					char: FNFGlobal.resolveCamFocus(event),
 					ease: event.data.ease ?? "CLASSIC"
 				}
@@ -237,8 +221,6 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 		var ratingsMap:Null<Map<String, Int>> = extra.get(SONG_RATINGS);
 		var ratings:JsonMap<Int> = {};
 
-		final noteStyle:String = OneOfArray.nullResolve(extra.get(BasicMetaValues.SONG_NOTE_SKIN), VSLICE_DEFAULT_NOTE_SKIN);
-
 		this.meta = {
 			timeFormat: "ms",
 			artist: extra.get(BasicMetaValues.SONG_ARTIST) ?? Moonchart.DEFAULT_ARTIST,
@@ -260,7 +242,7 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 					playerVocals: extra.get(FNFVSliceMetaValues.SONG_PLAYER_VOCALS)
 				},
 				songVariations: extra.get(FNFVSliceMetaValues.SONG_VARIATIONS) ?? defaultSongVariations,
-				noteStyle: noteStyle
+				noteStyle: extra.get(BasicMetaValues.SONG_NOTE_SKIN) ?? VSLICE_DEFAULT_NOTE_SKIN
 			},
 			songName: meta.title,
 			offsets: {
@@ -277,51 +259,6 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 		}
 
 		return this;
-	}
-
-	function resolveVSliceEvent(event:BasicEvent):FNFVSliceEvent
-	{
-		// resolve basic fnf events
-		switch (event.name)
-		{
-			case BasicFNFEvent.PLAY_ANIMATION:
-				var basic:BasicFNFPlayAnimEvent = event.data;
-				return {
-					t: event.time,
-					e: FNFVSlice.VSLICE_PLAY_ANIMATION_EVENT,
-					v: {
-						target: switch (basic.target.toLowerCase())
-						{
-							case "bf" | "boyfriend": "boyfriend";
-							case "gf" | "girlfriend": "girlfriend";
-							case "dad": "dad";
-							default: basic.target;
-						},
-						force: basic.force,
-						anim: basic.anim
-					}
-				}
-			case BasicFNFEvent.ZOOM_CAMERA:
-				var basic:BasicFNFZoomCameraEvent = event.data;
-				return {
-					t: event.time,
-					e: FNFVSlice.VSLICE_CAMERA_ZOOM_EVENT,
-					v: basic
-				}
-			case BasicFNFEvent.SET_CAMERA_BOP:
-				var basic:BasicFNFSetCameraBopEvent = event.data;
-				return {
-					t: event.time,
-					e: FNFVSlice.VSLICE_SET_CAMERA_BOP_EVENT,
-					v: basic
-				}
-		}
-
-		return {
-			t: event.time,
-			e: event.name,
-			v: event.data
-		};
 	}
 
 	override function getNotes(?diff:String):Array<BasicNote>
@@ -379,103 +316,19 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 	{
 		var vsliceEvents = data.events;
 		var eventsLength:Int = vsliceEvents.length;
-		var events:Array<BasicEvent> = [];
+		var events:Array<BasicEvent> = Util.makeArray(eventsLength);
 
 		for (i in 0...eventsLength)
 		{
 			final event = Util.getArray(vsliceEvents, i);
-			events.push(encodeVSliceEvent(event));
-
-			// Push a camera position after a regular FocusCamera event
-			// since Codename's version of the "Camera Position" event doesn't specify
-			// a character and instead just offsets from current cam pos, we have to focus
-			// on a character first so there is something to offset from
-			if(event.e == FNFVSlice.VSLICE_FOCUS_EVENT) {
-                final combinedEase:String = !(event.v is Int) ? ((event.v.ease ?? "CLASSIC") + (event.v.easeDir ?? "")) : "CLASSIC";
-                if (!(event.v is Int) && ((event.v.x != null && event.v.x != 0) || (event.v.y != null && event.v.y != 0)))
-    			{
-    				final data:BasicFNFPositionCameraEvent = {
-    					char: (event.v is Int) ? event.v : event.v.char ?? -1,
-    					x: event.v.x ?? 0.0,
-    					y: event.v.y ?? 0.0,
-    					ease: combinedEase,
-    					duration: event.v.duration ?? 4.0,
-    					isOffset: true
-    				}
-    				events.push({
-    					time: event.t,
-    					name: BasicFNFEvent.POSITION_CAMERA,
-    					data: data
-     				});
-    			}
-			}
+			Util.setArray(events, i, {
+				time: event.t,
+				name: event.e,
+				data: event.v
+			});
 		}
 
 		return events;
-	}
-
-	function encodeVSliceEvent(event:FNFVSliceEvent):BasicEvent
-	{
-		switch (event.e)
-		{
-		    case FNFVSlice.VSLICE_FOCUS_EVENT:
-			    final combinedEase:String = !(event.v is Int) ? ((event.v.ease ?? "CLASSIC") + (event.v.easeDir ?? "")) : "CLASSIC";
-				final data:BasicFNFCamFocusData = {
-   					char: (event.v is Int) ? event.v : event.v.char ?? -1,
-   					ease: combinedEase
-				}
-				final extraCamData:Array<String> = ['duration', 'mode', 'x', 'y', 'zoom']; // im too lazy to type these out manually lol
-				for (value in extraCamData)
-				{
-   					if (Reflect.hasField(event.v, value))
-  						Reflect.setField(data, value, Reflect.field(event.v, value));
-				}
-				return {
-   					time: event.t,
-   					name: event.e,
-   					data: data
-				}
-			case FNFVSlice.VSLICE_PLAY_ANIMATION_EVENT:
-				final data:BasicFNFPlayAnimEvent = {
-					target: event.v.target,
-					anim: event.v.anim,
-					force: event.v.force
-				}
-				return {
-					time: event.t,
-					name: BasicFNFEvent.PLAY_ANIMATION,
-					data: data
-				}
-			case FNFVSlice.VSLICE_CAMERA_ZOOM_EVENT:
-				final data:BasicFNFZoomCameraEvent = {
-					zoom: event.v.zoom ?? 1.0,
-					duration: event.v.duration ?? 4,
-					ease: (event.v.ease ?? "linear") + (event.v.easeDir ?? ""),
-					mode: "stage"
-				}
-				return {
-					time: event.t,
-					name: BasicFNFEvent.ZOOM_CAMERA,
-					data: data
-				}
-			case FNFVSlice.VSLICE_SET_CAMERA_BOP_EVENT:
-				final data:BasicFNFSetCameraBopEvent = {
-					rate: event.v.rate ?? 4,
-					offset: event.v.offset ?? 0,
-					intensity: event.v.intensity ?? 1.0
-				}
-				return {
-					time: event.t,
-					name: BasicFNFEvent.SET_CAMERA_BOP,
-					data: data
-				}
-		}
-
-		return {
-			time: event.t,
-			name: event.e,
-			data: event.v
-		}
 	}
 
 	override function getChartMeta():BasicMetaData
@@ -509,11 +362,7 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 				BasicMetaValues.SONG_CHARTER => meta.charter,
 				BasicMetaValues.SONG_ALBUM => meta.playData.album ?? Moonchart.DEFAULT_ALBUM,
 				BasicMetaValues.SONG_NOTE_SKIN => meta.playData.noteStyle ?? VSLICE_DEFAULT_NOTE_SKIN,
-
-				// vslice is strictly 2 lane 4 key
 				BasicMetaValues.LANES_LENGTH => 8,
-				BasicMetaValues.STRUMLINE_LANES => 2,
-				BasicMetaValues.STRUMLINE_KEYS => 4,
 
 				FNFLegacyMetaValues.PLAYER_1 => chars.player,
 				FNFLegacyMetaValues.PLAYER_2 => chars.opponent,
@@ -545,28 +394,6 @@ class FNFVSlice extends BasicJsonFormat<FNFVSliceFormat, FNFVSliceMeta>
 		this.diffs = diff ?? this.data.notes.keys();
 		return this;
 	}
-
-	override public function fromPack(path:String, diff:FormatDifficulty):FNFVSlice
-	{
-		var zip = new ZipFile().openFile(path);
-		var chartEntries = zip.filterEntries((entry) -> return entry.fileName.endsWith(".json"));
-
-		var chart:String = "";
-		var metadata:String = "";
-		var manifest:String = "";
-
-		for (entry in chartEntries)
-		{
-			if (entry.fileName.contains("chart"))
-				chart = zip.unzipString(entry);
-			else if (entry.fileName.contains("metadata"))
-				metadata = zip.unzipString(entry);
-			else if (entry.fileName.contains("manifest"))
-				manifest = zip.unzipString(entry);
-		}
-
-		return fromJson(chart, metadata, diff);
-	}
 }
 
 typedef FNFVSliceFormat =
@@ -583,8 +410,8 @@ typedef FNFVSliceNote =
 {
 	t:Float,
 	d:Int,
-	?l:Float,
-	?k:String
+	l:Float,
+	k:String
 }
 
 typedef FNFVSliceEvent =

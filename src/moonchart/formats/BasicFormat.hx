@@ -68,8 +68,7 @@ typedef BasicMetaData =
 	scrollSpeeds:Map<String, Float>,
 	offset:Float,
 	extraData:Map<String, Dynamic>, // Mainly for extra bullshit variables that may not exist among all formats
-	?inputFormats:Array<Format>, // NOTE: Only added on ``getFormat`` at the moment
-	?inputInstances:Array<DynamicFormat> // NOTE: Only added on ``getFormat`` at the moment
+	?inputFormats:Array<Format> // NOTE: Only added on ``getFormat`` at the moment
 }
 
 enum abstract BasicNoteType(String) from String to String
@@ -77,7 +76,6 @@ enum abstract BasicNoteType(String) from String to String
 	var DEFAULT = "";
 	var ROLL;
 	var MINE;
-	var FAKE;
 }
 
 enum abstract TimeFormat(Int)
@@ -91,9 +89,7 @@ enum abstract TimeFormat(Int)
 enum abstract BasicMetaValues(String) from String to String
 {
 	var LANES_LENGTH; // usually 4 or 8
-	var STRUMLINE_LANES; // individual number of strumlines, usually 1 or 2, can be int or array int
-	var STRUMLINE_KEYS; // individual number of keys per strumline, usually 4, can be int or array int
-
+	// var STRUMLINES_LENGTH; TODO: add this metadata for better lane data control
 	var AUDIO_FILE;
 	var SONG_ARTIST;
 	var SONG_ALBUM;
@@ -269,8 +265,7 @@ abstract class BasicFormat<D, M>
 				scrollSpeeds: formatSpeeds,
 				offset: first.meta.offset,
 				extraData: first.meta.extraData,
-				inputFormats: inputFormats,
-				inputInstances: formats
+				inputFormats: inputFormats
 			}
 		}
 
