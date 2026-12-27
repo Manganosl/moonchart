@@ -28,6 +28,7 @@ class OsuMania extends BasicFormat<OsuFormat, {}>
 	public static inline var OSU_SCROLL_SPEED:Float = 0.45; // 0.675;
 	public static inline var OSU_CIRCLE_SIZE:Int = 512;
 	public static inline var OSU_FORMAT_VERSION:String = "osu file format v14";
+	public static final OSU_SCROLL_VELOCITY:String = "SCROLL_VELOCITY";
 
 	var parser:OsuParser;
 
@@ -183,27 +184,65 @@ class OsuMania extends BasicFormat<OsuFormat, {}>
 		return notes;
 	}
 
-	// TODO
 	override function getEvents():Array<BasicEvent>
 	{
-		return [];
+		var events:Array<BasicEvent> = [];
+		var points = data.TimingPoints;
+
+		var velocity:Float = 1.0;
+		for (point in points)
+		{
+			var newVelocity:Float = velocity;
+			if (point[6] == 0)
+			{
+				if (point[1] < 0)
+					newVelocity = -100 / Math.max(-1000, Math.min(-10, point[1]));
+			}
+			else
+			{
+				newVelocity = 1.0;
+			}
+
+			if (newVelocity != velocity)
+			{
+				velocity = newVelocity;
+				events.push({
+					time: point[0],
+					name: OSU_SCROLL_VELOCITY,
+					data: {
+						multiplier: velocity
+					}
+				});
+			}
+		}
+
+		return events;
 	}
 
 	override function getChartMeta():BasicMetaData
 	{
 		var bpmChanges:Array<BasicBPMChange> = [];
 
+		var firstBpmPoint = data.TimingPoints[0];
+		for (point in data.TimingPoints)
+		{
+			if (point[6] != 0)
+			{
+				firstBpmPoint = point;
+				break;
+			}
+		}
+
 		// Pushing the first bpm change at 0 for good measure
 		bpmChanges.push({
 			time: 0,
-			bpm: Timing.crochet(data.TimingPoints[0][1]),
+			bpm: Timing.crochet(firstBpmPoint[1]),
 			beatsPerMeasure: 4,
 			stepsPerBeat: 4
 		});
 
 		for (point in data.TimingPoints)
 		{
-			// ugly scroll speed change shit TODO: maybe implement it as an event
 			if (point[6] == 0)
 				continue;
 

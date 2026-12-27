@@ -1,6 +1,7 @@
 package moonchart.formats.fnf;
 
 import moonchart.backend.Resolver;
+import moonchart.backend.Util;
 import moonchart.formats.BasicFormat.BasicEvent;
 import moonchart.formats.BasicFormat.BasicNoteType;
 import moonchart.formats.fnf.legacy.*;
@@ -35,6 +36,9 @@ enum abstract BasicFNFCamFocus(Int) from Int to Int
  */
 class FNFGlobal
 {
+	public static inline var COCONUT_CAM_FOCUS_EVENT:String = "Camera Focus";
+	public static inline var COCONUT_BPM_EVENT:String = "Change BPM";
+
 	/**
 	 * Creates a ``FNFNoteTypeResolver`` instance for use with FNF Note types
 	 * TODO: should prob make this a basic class with an FNF extension of it
@@ -85,6 +89,15 @@ class FNFGlobal
 		camFocus.set(FNFVSlice.VSLICE_FOCUS_EVENT, (e) ->
 		{
 			return (e.data is Int) ? e.data : Std.parseInt(Std.string(e.data.char));
+		});
+		camFocus.set(COCONUT_CAM_FOCUS_EVENT, (e) ->
+		{
+			return switch (Std.parseInt(Std.string(Util.resolveEventValues(e)[0])))
+			{
+				case 0: DAD;
+				case 1: BF;
+				default: GF;
+			}
 		});
 		camFocus.set(FNFCodename.CODENAME_CAM_MOVEMENT, (e) ->
 		{

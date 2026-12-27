@@ -58,17 +58,43 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 		var basicNotes:Array<BasicNote> = chartResolve.notes.get(diff);
 		var meta = chart.meta;
 
-		// Creating by default 3 strumlines (dad, bf, gf)
-		// May need to rework the method down the line
-		var strumlines:Array<FNFCodenameStrumline> = Util.makeArray(3);
-		for (i in 0...3)
+		var extraPlayers:Array<String> = meta.extraData.get(EXTRA_PLAYERS) ?? ([] : Array<String>);
+		var savedKeyCounts:Array<Int> = meta.extraData.get(LANE_KEY_COUNTS) ?? ([] : Array<Int>);
+		var maxLane:Int = -1;
+		for(note in basicNotes){
+			if(note.lane > maxLane)
+				maxLane = note.lane;
+		}
+
+		var totalStrumlines:Int;
+		var keyCounts:Array<Int>;
+		if(savedKeyCounts.length > 0){
+			totalStrumlines = Std.int(Math.max(3, savedKeyCounts.length));
+			keyCounts = [for (i in 0...totalStrumlines) savedKeyCounts[i] ?? 4];
+		} else {
+			totalStrumlines = Std.int(Math.max(3, Math.ceil((maxLane + 1) / 4)));
+			keyCounts = [for(i in 0...totalStrumlines) 4];
+		}
+
+		var offsets:Array<Int> = [];
+		var acc:Int = 0;
+		for (keyCount in keyCounts)
 		{
+			offsets.push(acc);
+			acc += keyCount;
+		}
+
+		// NOT creating by default 3 strumlines (dad, bf, gf)
+		// If theres more we have to count them too!
+		var strumlines:Array<FNFCodenameStrumline> = Util.makeArray(totalStrumlines);
+		for(i in 0...totalStrumlines){
 			strumlines[i] = {
 				position: switch (i)
 				{
 					case 0: "dad";
 					case 1: "boyfriend";
-					default: "girlfriend";
+					case 2: "girlfriend";
+					default: "extra" + (i - 3); // See? All chars are important!
 				},
 				strumScale: 1,
 				visible: (i < 2),
@@ -80,8 +106,10 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 							meta.extraData.get(PLAYER_2) ?? "dad";
 						case 1:
 							meta.extraData.get(PLAYER_1) ?? "bf";
-						default:
+						case 2:
 							meta.extraData.get(PLAYER_3) ?? "gf";
+						default:
+							extraPlayers[i - 3] ?? "bf"; // My dumb ahh thought of putting "face" here like the icons :dead:
 					}
 				],
 				strumPos: [0, 50],
@@ -91,7 +119,8 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 					default: 0.25;
 				},
 				vocalsSuffix: "",
-				notes: []
+				notes: [],
+				keyCount: keyCounts[i]
 			}
 		}
 
@@ -100,13 +129,23 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 		for (note in basicNotes)
 		{
 			var lane:Int = note.lane;
-			var strumline:FNFCodenameStrumline = strumlines[Std.int(lane / 4)];
 
-			if (strumline == null)
+			var strumlineIndex:Int = -1;
+			for(i in 0...totalStrumlines){
+				var start:Int = offsets[i];
+				var end:Int = start + keyCounts[i];
+				if(lane >= start && lane < end){
+					strumlineIndex = i;
+					break;
+				}
+			}
+
+			if (strumlineIndex == -1)
 				continue;
 
+			var strumline:FNFCodenameStrumline = strumlines[strumlineIndex];
 			var type:Int = resolveCodenameType(note.type, noteTypes);
-			var id:Int = lane % 4;
+			var id:Int = lane - offsets[strumlineIndex];
 
 			strumline.notes.push({
 				time: note.time,
@@ -214,12 +253,13 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 	override function getNotes(?diff:String):Array<BasicNote>
 	{
 		var notes:Array<BasicNote> = [];
+		var offsets:Array<Int> = laneOffsets();
 
 		for (i => strumline in data.strumLines)
 		{
 			for (note in strumline.notes)
 			{
-				var lane:Int = note.id + (4 * i);
+				var lane:Int = note.id + offsets[i];
 				notes.push({
 					time: note.time,
 					lane: lane,
@@ -244,6 +284,17 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 		}
 		var noteType = data.noteTypes[type] ?? "";
 		return noteTypeResolver.toBasic(noteType);
+	}
+
+	function laneOffsets(){
+		var offsets:Array<Int> = [];
+		var acc:Int = 0;
+		for(keyCount in [for(strumline in data.strumLines) strumline.keyCount ?? 4]){
+			offsets.push(acc);
+			acc += keyCount;
+		}
+
+		return offsets;
 	}
 
 	override function getEvents():Array<BasicEvent>
@@ -305,6 +356,12 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 
 		Timing.sortBPMChanges(bpmChanges);
 
+		var extraPlayers:Array<String> = [];
+		for(i in 3...data.strumLines.length){
+			var characters = data.strumLines[i]?.characters;
+			extraPlayers.push((characters != null ? characters[0] : null) ?? "bf");
+		}
+
 		return {
 			title: meta.displayName,
 			bpmChanges: bpmChanges,
@@ -314,6 +371,8 @@ class FNFCodename extends BasicJsonFormat<FNFCodenameFormat, FNFCodenameMeta>
 				PLAYER_1 => getStrumline("boyfriend")?.characters[0] ?? "bf",
 				PLAYER_2 => getStrumline("dad")?.characters[0] ?? "bf",
 				PLAYER_3 => getStrumline("girlfriend")?.characters[0] ?? "bf",
+				EXTRA_PLAYERS => extraPlayers,
+				LANE_KEY_COUNTS => [for(strumline in data.strumLines) strumline.keyCount ?? 4],
 				SONG_ARTIST => meta?.customValues?.composers ?? Moonchart.DEFAULT_ARTIST,
 				SONG_CHARTER => meta?.customValues?.charters ?? Moonchart.DEFAULT_CHARTER,
 				STAGE => data.stage
@@ -360,7 +419,8 @@ typedef FNFCodenameStrumline =
 	strumPos:Array<Float>,
 	strumLinePos:Float,
 	vocalsSuffix:String,
-	notes:Array<FNFCodenameNote>
+	notes:Array<FNFCodenameNote>,
+	?keyCount:Int
 }
 
 typedef FNFCodenameNote =

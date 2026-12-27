@@ -38,7 +38,6 @@ class FNFLegacy extends FNFLegacyBasic<FNFLegacyFormat>
 		return [title.replace(" ", "-").trim().toLowerCase() + diffSuffix];
 	}
 
-	// TODO: Maybe some add some metadata for extrakey formats?
 	public static inline function mustHitLane(mustHit:Bool, lane:Int):Int
 	{
 		return (mustHit ? lane : (lane + 4) % 8);
@@ -425,6 +424,11 @@ enum abstract FNFLegacyMetaValues(String) from String to String
 	var PLAYER_1 = "FNF_P1";
 	var PLAYER_2 = "FNF_P2";
 	var PLAYER_3 = "FNF_P3";
+
+	var EXTRA_PLAYERS = "FNF_EXTRA_PLAYERS";
+
+	var LANE_KEY_COUNTS = "FNF_LANE_KEY_COUNTS";
+
 	var STAGE = "FNF_STAGE";
 	var NEEDS_VOICES = "FNF_NEEDS_VOICES";
 	var VOCALS_OFFSET = "FNF_VOCALS_OFFSET";

@@ -208,8 +208,14 @@ class OsuParser extends BasicParser<OsuFormat>
 
 					while ((i < lines.length) && (lines[i].fastCodeAt(0) != "[".code))
 					{
-						var content = lines[i++].split(":");
-						Reflect.setField(headerData, content[0], resolveBasic(content[1]));
+						final content:String = lines[i++];
+						final colon:Int = content.indexOf(":");
+						if (colon < 0)
+							continue;
+
+						final key:String = content.substr(0, colon).trim();
+						final value:String = content.substr(colon + 1).trim();
+						Reflect.setField(headerData, key, isTextField(header, key) ? value : resolveBasic(value));
 					}
 				}
 				else
@@ -230,6 +236,16 @@ class OsuParser extends BasicParser<OsuFormat>
 		}
 
 		return data;
+	}
+
+	function isTextField(header:String, key:String):Bool
+	{
+		return switch (header)
+		{
+			case "General": key == "AudioFilename" || key == "SampleSet";
+			case "Metadata": key == "Title" || key == "TitleUnicode" || key == "Artist" || key == "ArtistUnicode" || key == "Creator" || key == "Version" || key == "Source";
+			default: false;
+		}
 	}
 
 	override function resolveBasic(value:String):Dynamic
